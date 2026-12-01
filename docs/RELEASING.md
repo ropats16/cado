@@ -60,7 +60,8 @@ Semantic versioning, `MAJOR.MINOR.PATCH`:
 
 The version exists only as the `VERSION` given to `make release` and the
 `v<version>` tag; the build number is the git commit count. The current release
-is **0.6.0**, a minor release for the refined app UI and meeting summaries. 0.5.0
+is **0.7.0**, a minor release for multilingual model routing, hesitation removal
+and the new summary format. 0.6.0 refined the app UI and meeting summaries. 0.5.0
 was prepared and installed locally but not published; 0.6.0 includes its changes. 0.4.0
 introduced meeting summaries and published the first signed update feed.
 Signed-feed enforcement remains a separate change (PR #54); do not include it
