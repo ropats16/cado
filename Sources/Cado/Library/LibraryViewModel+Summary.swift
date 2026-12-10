@@ -18,6 +18,8 @@ struct SummaryPanel: Equatable {
     /// what leaves the Mac, before the user clicks. nil: on this Mac.
     var provider: SummaryProvider = .onDevice
     var model: String?
+    /// Styles the button's menu offers (#58): OpenRouter's; none on this Mac.
+    var styles: [SummaryStyle] { provider == .openRouter ? SummaryStyle.allCases : [] }
 
     var buttonTitle: String {
         let base = blocks == nil ? "Summarize" : "Regenerate"
@@ -74,9 +76,9 @@ extension LibraryViewModel {
 
     /// Summarize / Regenerate Summary: replaces the selected note's
     /// summary in place once it's written.
-    func summarizeSelected() {
+    func summarizeSelected(style: SummaryStyle? = nil) {
         guard let url = detail?.summary.url, summaryPanel?.canSummarize == true else { return }
-        summaries?.summarize(url)
+        summaries?.summarize(url, style: style)
     }
 
     /// A note's summary was written: show it now, without waiting for the

@@ -84,6 +84,9 @@ struct Config: Codable {
     var openRouterConsent: Bool
     /// OpenRouter model id; empty = `OpenRouterModels.defaultID`.
     var openRouterModel: String
+    /// What cloud summaries emphasise (#58): a `SummaryStyle` raw value.
+    /// Kept as written; read it through `summaryStyleChoice`.
+    var summaryStyle: String
 
     /// Ask "Record this meeting?" when a meeting app starts using the mic,
     /// and whether to stop when it lets go (#32). On by default; it never
@@ -132,6 +135,7 @@ struct Config: Codable {
             meetingLanguage: MeetingLanguageChoice.sameID,
             openRouterConsent: false,
             openRouterModel: "",
+            summaryStyle: SummaryStyle.standard.rawValue,
             meetingHotkey: .controlOptionM,
             meetingDetection: true,
             maxMeetingMinutes: MeetingLimit.defaultMinutes,
@@ -154,6 +158,7 @@ struct Config: Codable {
          meetingSummaries: Bool = true, summaryProvider: String = SummaryProvider.onDevice.rawValue,
          meetingLanguage: String = MeetingLanguageChoice.sameID,
          openRouterConsent: Bool = false, openRouterModel: String = "",
+         summaryStyle: String = SummaryStyle.standard.rawValue,
          meetingHotkey: KeyBinding = .controlOptionM, meetingDetection: Bool = true,
          maxMeetingMinutes: Double = MeetingLimit.defaultMinutes, meetingConsentShown: Bool = false,
          nameMeetingsFromCalendar: Bool = false, removeHesitations: Bool) {
@@ -187,6 +192,7 @@ struct Config: Codable {
         self.meetingLanguage = meetingLanguage
         self.openRouterConsent = openRouterConsent
         self.openRouterModel = openRouterModel
+        self.summaryStyle = summaryStyle
         self.meetingHotkey = meetingHotkey
         self.meetingDetection = meetingDetection
         self.maxMeetingMinutes = maxMeetingMinutes
@@ -233,6 +239,7 @@ struct Config: Codable {
         meetingLanguage = try c.decodeIfPresent(String.self, forKey: .meetingLanguage) ?? d.meetingLanguage
         openRouterConsent = try c.decodeIfPresent(Bool.self, forKey: .openRouterConsent) ?? d.openRouterConsent
         openRouterModel = try c.decodeIfPresent(String.self, forKey: .openRouterModel) ?? d.openRouterModel
+        summaryStyle = try c.decodeIfPresent(String.self, forKey: .summaryStyle) ?? d.summaryStyle
         meetingHotkey = try c.decodeIfPresent(KeyBinding.self, forKey: .meetingHotkey) ?? d.meetingHotkey
         meetingDetection = try c.decodeIfPresent(Bool.self, forKey: .meetingDetection) ?? d.meetingDetection
         maxMeetingMinutes = try c.decodeIfPresent(Double.self, forKey: .maxMeetingMinutes) ?? d.maxMeetingMinutes

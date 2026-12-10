@@ -18,6 +18,7 @@ final class FakeSummarizer: MeetingSummarizer, @unchecked Sendable {
     var onSummarize: (String) throws -> MeetingSummary = FakeSummarizer.echo
     var onMerge: ([MeetingSummary]) throws -> MeetingSummary = { .combined($0) }
     var onOverview: ((MeetingSummary) throws -> String)? = nil
+    var citesTurns = false
 
     var calls: [Call] { lock.withLock { _calls } }
     var passages: [String] {
@@ -61,9 +62,16 @@ final class FakeSummarizerCatalog: SummarizerCatalog {
         self.summarizer = summarizer
     }
 
+    /// The style each summarizer was asked for (#58).
+    private(set) var styles: [SummaryStyle] = []
+
     func availability(of provider: SummaryProvider) -> SummarizerAvailability { availability }
     func summarizer(for provider: SummaryProvider) -> MeetingSummarizer? {
         availability.isAvailable ? summarizer : nil
+    }
+    func summarizer(for provider: SummaryProvider, style: SummaryStyle) -> MeetingSummarizer? {
+        styles.append(style)
+        return summarizer(for: provider)
     }
 }
 

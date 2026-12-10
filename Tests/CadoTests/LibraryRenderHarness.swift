@@ -26,6 +26,11 @@ final class LibraryRenderHarness: XCTestCase {
         /// note's summary is being written.
         var summaries = false
         var summarizing = false
+        /// #58: OpenRouter in use (style menu, cited summary, chat), the tab
+        /// shown, and a citation clicked (turn highlighted).
+        var cloud = false
+        var tab: LibraryDetailTab?
+        var turn: Int?
     }
 
     private let scenes = [
@@ -48,6 +53,12 @@ final class LibraryRenderHarness: XCTestCase {
               summaries: true),
         Scene(name: "summary-offer", seed: "hero", select: "Team check-in", summaries: true),
         Scene(name: "summary-unavailable", seed: "summary", select: "Launch planning"),
+        Scene(name: "summary-cited", seed: "cited", size: NSSize(width: 860, height: 760), select: "Launch planning",
+              summaries: true, cloud: true),
+        Scene(name: "chat", seed: "cited", size: NSSize(width: 860, height: 760), select: "Launch planning",
+              summaries: true, cloud: true, tab: .chat),
+        Scene(name: "turn-highlight", seed: "cited", size: NSSize(width: 860, height: 760), select: "Launch planning",
+              summaries: true, cloud: true, turn: 4),
         Scene(name: "summary-working", seed: "summary", select: "Launch planning", summaries: true, summarizing: true),
     ]
 
@@ -71,21 +82,31 @@ final class LibraryRenderHarness: XCTestCase {
                 case "hero": try seedHero(library)
                 case "site": try seedSite(library)
                 case "summary": try seedSummary(library)
+                case "cited": try seedSummary(library, cited: true)
                 default: try seed(library)
                 }
             }
             let vm = LibraryViewModel(library: library)
             let fake = FakeSummarizer()
             fake.onSummarize = { _ in Thread.sleep(forTimeInterval: 2); return MeetingSummary() }
-            let summaries = MeetingSummaries(catalog: FakeSummarizerCatalog(summarizer: fake), provider: { .onDevice },
-                                             automatic: { true })
+            let cloud = scene.cloud
+            let summaries = MeetingSummaries(catalog: FakeSummarizerCatalog(summarizer: fake),
+                                             provider: { cloud ? .openRouter : .onDevice },
+                                             automatic: { true }, model: { OpenRouterModels.defaultID })
             if scene.summaries { vm.summaries = summaries }
+            let chatSource = FakeChatSource()
+            chatSource.chat.onAsk = { _ in
+                "**Commitments**\n- Others: Priya confirms the new date with marketing [T4]\n- Others: Sam cancels the survey tool trial by Friday [T5]\n\n**Suggestions nobody committed to**\n- None"
+            }
+            if scene.cloud { vm.chatSource = chatSource }
             await vm.reload()
             if let meeting = scene.meeting { vm.meetingStatusChanged(meeting) }
             if let title = scene.select, let id = vm.notes.first(where: { $0.title == title })?.id {
                 await vm.select(id)
                 if scene.renaming { vm.beginRename(id) }
                 if scene.summarizing { vm.summarizeSelected() }
+                if scene.tab == .chat { vm.selectedDetailTab = .chat; await vm.chat?.ask(TranscriptChatPrompts.recipes[0].question) }
+                if let turn = scene.turn { vm.showTurn(turn) }
             }
             if !scene.query.isEmpty {
                 await vm.setQuery(scene.query)
@@ -153,7 +174,7 @@ final class LibraryRenderHarness: XCTestCase {
                                      kind: "meeting", duration: 3600, body: body))
     }
 
-    private func seedSummary(_ library: NotesLibrary) throws {
+    private func seedSummary(_ library: NotesLibrary, cited: Bool = false) throws {
         let turns: [MeetingTranscript.Turn] = [
             .init(speaker: .me, text: "Two things today: the launch date and the beta budget."),
             .init(speaker: .them, text: "Design needs one more week for onboarding, so March 3rd looks risky."),
@@ -169,7 +190,15 @@ final class LibraryRenderHarness: XCTestCase {
             decisions: ["Launch moves to March 10th; press briefing stays on the 12th", "Drop the paid survey tool"],
             actionItems: ["Priya: confirm the new date with marketing", "Sam: cancel the survey tool trial by Friday"],
             discussion: ["Onboarding design needs one more week", "Finance approved $15k of the $20k beta budget"]))
-        draft.body = SummarySection.applying(SummarySection.markdown(outcome, provider: .onDevice), to: draft.body)
+        let citedOutcome = SummaryOutcome(summary: MeetingSummary(
+            overview: "The launch moves to March 10th and the paid survey tool is dropped to fit the $15k budget.",
+            decisions: ["Launch moves to March 10th; press briefing stays on the 12th [T3, T4]", "Drop the paid survey tool [T5]"],
+            actionItems: ["Others: Priya confirms the new date with marketing [T4]", "Others: Sam cancels the survey tool trial by Friday [T5]"],
+            discussion: ["**Design:** onboarding needs one more week, so March 3rd was risky [T2]",
+                         "**Budget:** finance approved $15k [T4]"]))
+        draft.body = SummarySection.applying(cited
+            ? SummarySection.markdown(citedOutcome, provider: .openRouter, model: OpenRouterModels.defaultID, style: .standard)
+            : SummarySection.markdown(outcome, provider: .onDevice), to: draft.body)
         try library.create(draft)
         try seedHero(library)
     }

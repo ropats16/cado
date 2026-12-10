@@ -86,6 +86,13 @@ enum HesitationFilter {
     /// runs lazily only when a turn contains a language-dependent candidate.
     static func cleanTurns(_ turns: [(speaker: MeetingSpeaker, text: String)])
         -> [(speaker: MeetingSpeaker, text: String)] {
+        cleanNumberedTurns(turns).map { (speaker: $0.speaker, text: $0.text) }
+    }
+
+    /// `cleanTurns`, each kept turn with its 1-based position in `turns`, so
+    /// a turn citation (#58) names the same turn the Library shows.
+    static func cleanNumberedTurns(_ turns: [(speaker: MeetingSpeaker, text: String)])
+        -> [(number: Int, speaker: MeetingSpeaker, text: String)] {
         var cachedNoteLanguage: String?? = nil
         func noteLanguage() -> String? {
             if let cached = cachedNoteLanguage { return cached }
@@ -95,7 +102,7 @@ enum HesitationFilter {
             return detected
         }
 
-        return turns.compactMap { turn in
+        return turns.enumerated().compactMap { index, turn in
             let turnLanguage: String?
             if containsLanguageDependentCandidate(in: turn.text) {
                 turnLanguage = detectLanguage(in: turn.text, minWords: 4, minConfidence: 0.85) ?? noteLanguage()
@@ -105,7 +112,7 @@ enum HesitationFilter {
             let cleaned = clean(turn.text, language: turnLanguage)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !cleaned.isEmpty else { return nil }
-            return (speaker: turn.speaker, text: cleaned)
+            return (number: index + 1, speaker: turn.speaker, text: cleaned)
         }
     }
 

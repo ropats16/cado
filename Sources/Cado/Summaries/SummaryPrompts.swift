@@ -108,9 +108,14 @@ enum SummaryPrompts {
         3. Write Overview LAST (it will be shown first in the note): 1 or 2 plain, answer-first sentences \
         (no bullets, under 50 words) stating what the meeting settled and what remains blocking or open.
 
+        Citations: each transcript line starts with its turn number, like [T12]. End every bullet with \
+        the turn number(s) that support it, like [T12] or [T12, T15]. Cite only numbers that appear in \
+        the transcript; never cite in the Overview.
+
         Bounds and empty meetings:
-        - Scale length to the meeting: one short line per item; a tiny sync may need only an Overview and \
-        1-2 bullets, while a long review may have up to 5-6 Discussion bullets.
+        - Scale length to the meeting: one short line per item (under 30 words; split a crowded topic \
+        into two bullets); a tiny sync may need only an Overview and 1-2 bullets, while a long review \
+        may have up to 5-6 Discussion bullets.
         - Never invent names, dates, owners, or facts.
         - If no clear substantive information exists, return "- None" under every list and "None" for \
         Overview. An empty summary is better than fabricated or trivial takeaways.
@@ -152,7 +157,7 @@ enum SummaryPrompts {
     }
 
     static func passagePrompt(_ transcript: String, part: Int, of total: Int,
-                              for provider: SummaryProvider = .onDevice) -> String {
+                              for provider: SummaryProvider = .onDevice, style: SummaryStyle = .standard) -> String {
         let which = total > 1 ? "This is part \(part) of \(total) of the meeting's transcript." : "This is the meeting's transcript."
         let shape = answerShape(includeOverview: total == 1, boldTopic: provider == .openRouter)
         switch provider {
@@ -165,11 +170,17 @@ enum SummaryPrompts {
             let guidance = total > 1
                 ? "Extract the substantive decisions, explicit commitments, open questions, and key discussion points (with exact numbers and trade-offs) from this part in English. Omit noise and greetings."
                 : "Summarize this meeting in English following the Pyramid Brief structure: extract explicit decisions (later turns override earlier ones), unambiguous commitments, open questions/blockers/uncommitted ideas, and concrete **Topic:** discussion bullets, then write the answer-first Overview last. If nothing substantive was said, return - None under all lists and None for Overview."
-            return "\(which)\n\n\(transcript)\n\n\(guidance)\n\(shape)"
+            return "\(which)\n\n\(transcript)\n\n\(guidance)\(styled(style))\n\(shape)"
         }
     }
 
-    static func mergePrompt(_ parts: [MeetingSummary], for provider: SummaryProvider = .onDevice) -> String {
+    /// A non-standard style's guidance on its own line (#58).
+    private static func styled(_ style: SummaryStyle) -> String {
+        style.guidance.isEmpty ? "" : "\n" + style.guidance
+    }
+
+    static func mergePrompt(_ parts: [MeetingSummary], for provider: SummaryProvider = .onDevice,
+                            style: SummaryStyle = .standard) -> String {
         let notes = parts.enumerated().map { index, part in
             let body = compactLists(part)
             return "Part \(index + 1):\n" + (body.isEmpty ? "No items." : body)
@@ -198,7 +209,8 @@ enum SummaryPrompts {
                 earlier ones whenever a decision or plan is reversed or updated; drop superseded decisions. \
                 Retain substantive decisions, commitments, numbers, and blockers from every part (including \
                 middle parts). Deduplicate across sections; do not repeat Decisions or Action items in \
-                Discussion. Write the 1-2 sentence answer-first Overview last.
+                Discussion. Keep each bullet's [T#] turn citation at its end (join the citations of bullets \
+                you combine). Write the 1-2 sentence answer-first Overview last.\(styled(style))
                 \(shape)
                 """
         }

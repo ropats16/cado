@@ -54,9 +54,12 @@ struct SummaryPipeline {
     func run(_ turns: [(speaker: MeetingSpeaker, text: String)]) async throws -> SummaryOutcome {
         // Summaries never see hesitations, including for notes recorded before #62
         // (whose saved transcripts are never rewritten).
-        let cleaned = HesitationFilter.cleanTurns(turns)
-        let passages = TranscriptChunker.passages(TranscriptChunker.lines(cleaned),
-                                                  maxTokens: summarizer.limits.passageTokens)
+        let cleaned = HesitationFilter.cleanNumberedTurns(turns)
+        // Numbered by the note's turns, so a citation finds its turn (#58).
+        let lines = summarizer.citesTurns
+            ? TranscriptChunker.numberedLines(cleaned)
+            : TranscriptChunker.lines(cleaned.map { (speaker: $0.speaker, text: $0.text) })
+        let passages = TranscriptChunker.passages(lines, maxTokens: summarizer.limits.passageTokens)
         guard !passages.isEmpty else { throw SummaryPipelineError.nothingToSummarize }
 
         var all = Mapped()
@@ -70,6 +73,8 @@ struct SummaryPipeline {
         if !summary.isEmpty, summary.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             summary.overview = try await synthesizeOverview(for: summary)
         }
+        // Only turns the note has; the overview reads as prose (#58).
+        if summarizer.citesTurns { summary = SummaryCitations.keepingTurns(in: summary, upTo: turns.count) }
         return SummaryOutcome(summary: summary, skippedPassages: all.skipped, passages: passages.count)
     }
 

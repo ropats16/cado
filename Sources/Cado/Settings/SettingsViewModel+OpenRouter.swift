@@ -94,6 +94,16 @@ extension SettingsViewModel {
         refreshSummaryAvailability()
     }
 
+    // MARK: - Style (#58)
+
+    /// What OpenRouter summaries emphasise by default.
+    var summaryStyle: SummaryStyle { configStore.config.summaryStyleChoice }
+
+    func chooseSummaryStyle(_ style: SummaryStyle) {
+        objectWillChange.send()
+        configStore.update { $0.summaryStyle = style.rawValue }
+    }
+
     // MARK: - Model
 
     /// The model in use (the default when none is set).

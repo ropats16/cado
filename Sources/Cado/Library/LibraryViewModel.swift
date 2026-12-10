@@ -21,9 +21,9 @@ protocol PasteboardWriting {
 
 extension SystemClipboard: PasteboardWriting {}
 
-/// The selected note’s reading mode.
+/// The selected note’s reading mode. Chat (#58) asks the transcript questions.
 enum LibraryDetailTab: String, CaseIterable {
-    case summary = "Summary", transcript = "Transcript"
+    case summary = "Summary", chat = "Chat", transcript = "Transcript"
 }
 
 /// What the list column shows.
@@ -56,13 +56,29 @@ final class LibraryViewModel: ObservableObject {
             if detail?.id != oldValue?.id {
                 transcriptCopied = false
                 selectedDetailTab = .summary
+                highlightedTurn = nil
             }
+            updateChat()
         }
     }
     @Published var selectedDetailTab: LibraryDetailTab = .summary
     var showsDetailTabs: Bool { summaryPanel != nil }
+    /// The tabs over the note: Chat only where a meeting's transcript can be asked about.
+    var detailTabs: [LibraryDetailTab] {
+        guard showsDetailTabs else { return [] }
+        return chat == nil ? [.summary, .transcript] : LibraryDetailTab.allCases
+    }
     /// Unsupported summaries and ordinary Markdown always retain their readable body.
-    var detailTab: LibraryDetailTab { showsDetailTabs ? selectedDetailTab : .transcript }
+    var detailTab: LibraryDetailTab { detailTabs.contains(selectedDetailTab) ? selectedDetailTab : (showsDetailTabs ? .summary : .transcript) }
+
+    /// Transcript chat (#58), set by the app: who answers, and whether it can.
+    var chatSource: TranscriptChatSource? { didSet { updateChat() } }
+    /// The selected meeting's conversation; nil for other notes or without a source.
+    @Published private(set) var chat: TranscriptChatSession?
+    /// Conversations by note file, kept while the window is open (never saved).
+    private var chatSessions: [URL: TranscriptChatSession] = [:]
+    /// The turn (1-based) a citation pointed at, highlighted in the transcript.
+    @Published private(set) var highlightedTurn: Int?
 
     /// The selected note as the detail pane reads it.
     @Published private(set) var reading: NoteReading?
@@ -444,12 +460,41 @@ final class LibraryViewModel: ObservableObject {
     }
 
     /// A link clicked in a note (#27): opens it only if `NoteLinkPolicy`
-    /// allows the scheme (web, mail); returns whether it did.
+    /// allows the scheme (web, mail); returns whether it did. A turn
+    /// citation (#58) shows that turn instead.
     @discardableResult
     func openLink(_ url: URL) -> Bool {
+        if let turn = SummaryCitations.turn(from: url) { return showTurn(turn) }
         guard NoteLinkPolicy.opens(url) else { return false }
         opener.open(url)
         return true
+    }
+
+    // MARK: Turns and chat (#58)
+
+    /// Shows the selected note's `turn` (1-based) in the transcript,
+    /// highlighted; false (nothing changes) if it has no such turn.
+    @discardableResult
+    func showTurn(_ turn: Int) -> Bool {
+        guard let reading, reading.turns.indices.contains(turn - 1) else { return false }
+        selectedDetailTab = .transcript
+        highlightedTurn = turn
+        return true
+    }
+
+    /// Points `chat` at the selected meeting's conversation (made on first
+    /// use, its turns kept up to date).
+    private func updateChat() {
+        guard let chatSource, let reading, reading.header.isMeeting, reading.hasTranscript,
+              let url = detail?.summary.url.standardizedFileURL else {
+            if chat != nil { chat = nil }
+            return
+        }
+        let turns = reading.turns.map { (speaker: $0.speaker, text: $0.text) }
+        let session = chatSessions[url] ?? TranscriptChatSession(turns: turns, source: chatSource)
+        session.turns = turns
+        chatSessions[url] = session
+        if chat !== session { chat = session }
     }
 
     // MARK: Messages

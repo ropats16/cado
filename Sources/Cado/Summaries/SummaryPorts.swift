@@ -121,10 +121,14 @@ protocol MeetingSummarizer: Sendable {
     /// The model that writes, named in the note's attribution (cloud
     /// providers); nil for the on-device one.
     var attributionModel: String? { get }
+    /// Whether it reads numbered turns ("[T3] Me: …") and cites them (#58).
+    /// The on-device model doesn't: its 4K context is better spent on words.
+    var citesTurns: Bool { get }
 }
 
 extension MeetingSummarizer {
     var attributionModel: String? { nil }
+    var citesTurns: Bool { false }
     func overview(for summary: MeetingSummary) async throws -> String { "" }
 }
 
@@ -159,6 +163,12 @@ protocol SummarizerCatalog {
     func availability(of provider: SummaryProvider) -> SummarizerAvailability
     /// nil when `availability(of:)` isn't `.available`.
     func summarizer(for provider: SummaryProvider) -> MeetingSummarizer?
+    /// The same, writing in `style` (#58) where the provider has styles.
+    func summarizer(for provider: SummaryProvider, style: SummaryStyle) -> MeetingSummarizer?
+}
+
+extension SummarizerCatalog {
+    func summarizer(for provider: SummaryProvider, style: SummaryStyle) -> MeetingSummarizer? { summarizer(for: provider) }
 }
 
 /// The real providers.

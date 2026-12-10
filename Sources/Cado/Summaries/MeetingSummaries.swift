@@ -128,6 +128,10 @@ final class MeetingSummaries: ObservableObject {
     /// The model in use now, for the Library to name before a send. The
     /// note's attribution takes the model from the summarizer that wrote it.
     private let model: () -> String?
+    /// The Settings style (#58), for summaries nobody chose a style for.
+    private let style: () -> SummaryStyle
+    /// Styles asked for in the Library, by note, until its run starts.
+    private var requestedStyles: [URL: SummaryStyle] = [:]
     /// How often a cloud run re-checks its provider, consent and key (s).
     private let watchInterval: Duration
     private let files: SummaryNoteFiles
@@ -142,9 +146,11 @@ final class MeetingSummaries: ObservableObject {
     /// (asking still works).
     init(catalog: SummarizerCatalog, provider: @escaping () -> SummaryProvider,
          automatic: @escaping () -> Bool, model: @escaping () -> String? = { nil },
+         style: @escaping () -> SummaryStyle = { .standard },
          files: SummaryNoteFiles = DiskSummaryNoteFiles(), minimumAutomaticWords: Int = 40,
          watchInterval: Duration = .milliseconds(400)) {
         self.model = model
+        self.style = style
         self.watchInterval = watchInterval
         self.minimumAutomaticWords = minimumAutomaticWords
         self.catalog = catalog
@@ -174,8 +180,17 @@ final class MeetingSummaries: ObservableObject {
         enqueue(note, automatic: true)
     }
 
-    /// Summarize (again) on request, replacing the note's summary.
-    func summarize(_ note: URL) { enqueue(note, automatic: false) }
+    /// Summarize (again) on request, replacing the note's summary; in
+    /// `style` (#58) if given, else the Settings one.
+    func summarize(_ note: URL, style: SummaryStyle? = nil) {
+        let key = Self.key(note)
+        if let state = states[key], state == .queued || state == .working { return }
+        requestedStyles[key] = style
+        enqueue(note, automatic: false)
+    }
+
+    /// The style a summary in Settings' default is written in.
+    var activeStyle: SummaryStyle { style() }
 
     /// Resolves once nothing is queued or running (tests).
     func settled() async {
@@ -204,8 +219,11 @@ final class MeetingSummaries: ObservableObject {
 
     private func run(_ note: URL) async {
         let provider = provider()
+        // Apple Intelligence has one style (its prompt is tuned for its 4K context).
+        let style = provider == .openRouter ? (requestedStyles.removeValue(forKey: note) ?? self.style()) : .standard
+        requestedStyles[note] = nil
         // The key is read off the main actor (the Keychain can block on a prompt).
-        let made = await makeSummarizer(for: provider)
+        let made = await makeSummarizer(for: provider, style: style)
         guard let summarizer = made else {
             let why = Self.describe(SummarizerError.unavailable(Self.unavailableReason(of: provider, availability)))
             states[note] = .failed(why)
@@ -222,7 +240,8 @@ final class MeetingSummaries: ObservableObject {
             }
             let outcome = try await runPipeline(summarizer, turns: turns, provider: provider)
             // The model that did the work, not the one chosen by now.
-            let section = SummarySection.markdown(outcome, provider: provider, model: summarizer.attributionModel ?? model())
+            let section = SummarySection.markdown(outcome, provider: provider, model: summarizer.attributionModel ?? model(),
+                                                  style: style)
             try await Task.detached { try files.writeSection(section, into: note, summarizing: turns) }.value
             states[note] = nil
             Log.info("Summary: wrote a note's summary (\(outcome.passages) passage(s), "
@@ -246,9 +265,9 @@ final class MeetingSummaries: ObservableObject {
     }
 
     /// Making a summarizer can read the Keychain: done off the main actor.
-    private func makeSummarizer(for provider: SummaryProvider) async -> MeetingSummarizer? {
+    private func makeSummarizer(for provider: SummaryProvider, style: SummaryStyle) async -> MeetingSummarizer? {
         nonisolated(unsafe) let catalog = catalog
-        nonisolated(unsafe) let made = await Task.detached { catalog.summarizer(for: provider) }.value
+        nonisolated(unsafe) let made = await Task.detached { catalog.summarizer(for: provider, style: style) }.value
         return made
     }
 

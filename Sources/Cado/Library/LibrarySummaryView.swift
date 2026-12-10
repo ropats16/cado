@@ -10,7 +10,7 @@ struct LibrarySummarySlot: View {
         if let summaries = viewModel.summaries {
             Observed(viewModel: viewModel, summaries: summaries)
         } else if let panel = viewModel.summaryPanel {
-            SummaryCard(panel: panel) {}
+            SummaryCard(panel: panel) { _ in }
         }
     }
 
@@ -21,7 +21,7 @@ struct LibrarySummarySlot: View {
 
         var body: some View {
             if let panel = viewModel.summaryPanel {
-                SummaryCard(panel: panel) { viewModel.summarizeSelected() }
+                SummaryCard(panel: panel) { viewModel.summarizeSelected(style: $0) }
             }
         }
     }
@@ -29,7 +29,8 @@ struct LibrarySummarySlot: View {
 
 struct SummaryCard: View {
     let panel: SummaryPanel
-    let summarize: () -> Void
+    /// nil: the Settings style; else a style picked from the menu (#58).
+    let summarize: (SummaryStyle?) -> Void
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -52,7 +53,24 @@ struct SummaryCard: View {
                     ProgressView().controlSize(.small)
                     Text("Summarizing…").font(Brand.Typography.caption).foregroundStyle(Brand.Palette.inkSecondary)
                 } else if panel.canSummarize {
-                    Button(panel.buttonTitle, action: summarize).buttonStyle(SettingsActionStyle())
+                    if panel.styles.isEmpty {
+                        Button(panel.buttonTitle) { summarize(nil) }.buttonStyle(SettingsActionStyle())
+                    } else {
+                        Menu {
+                            ForEach(panel.styles, id: \.self) { style in
+                                Button { summarize(style) } label: { Text("\(panel.blocks == nil ? "Summarize" : "Regenerate") as \(style.displayName)") }
+                                    .help(style.detail)
+                            }
+                        } label: {
+                            Text(panel.buttonTitle)
+                        } primaryAction: {
+                            summarize(nil)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .font(Brand.Typography.caption.weight(.medium))
+                        .help("Click to use your Settings style; choose another style from the menu.")
+                    }
                 }
             }
             .accessibilityElement(children: .contain)
@@ -110,7 +128,8 @@ struct SummaryCard: View {
                 } else {
                     Text("•").frame(width: 10)
                 }
-                MarkdownInline.text(text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                // Turn citations (#58) link to the transcript.
+                MarkdownInline.text(SummaryCitations.linked(text)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
             .font(.system(size: 13)).foregroundStyle(Brand.Palette.ink).lineSpacing(3)
             .padding(.leading, CGFloat(depth) * 18)

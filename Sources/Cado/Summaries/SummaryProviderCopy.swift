@@ -59,6 +59,10 @@ final class ConfiguredSummarizerCatalog: SummarizerCatalog {
 
     /// Called off the main actor (the key is read from the Keychain here).
     func summarizer(for provider: SummaryProvider) -> MeetingSummarizer? {
+        summarizer(for: provider, style: readConfig().summaryStyleChoice)
+    }
+
+    func summarizer(for provider: SummaryProvider, style: SummaryStyle) -> MeetingSummarizer? {
         guard provider == .openRouter else { return live.summarizer(for: provider) }
         guard availability(of: provider).isAvailable, let key = openRouter.keys.load(), !key.isEmpty else { return nil }
         let keys = openRouter.keys
@@ -66,12 +70,17 @@ final class ConfiguredSummarizerCatalog: SummarizerCatalog {
         // Read live before every send: consent withdrawn, the key removed or
         // another provider chosen stops a run in progress.
         return OpenRouterSummarizer(model: OpenRouterModels.effective(read().openRouterModel), apiKey: key,
-                                    transport: openRouter.transport,
+                                    transport: openRouter.transport, style: style,
                                     allowed: {
                                         let config = read()
                                         return config.openRouterConsent && config.summaryProviderChoice == .openRouter && keys.hasKey()
                                     })
     }
+
+    /// For transcript chat (#58), which shares OpenRouter's setup.
+    var currentConfig: Config { readConfig() }
+    var openRouterSetup: OpenRouterSetup { openRouter }
+    var configReader: @Sendable () -> Config { readConfig }
 
     /// The config, read on the main thread (it is only ever changed there);
     /// callable from any thread.
@@ -87,4 +96,6 @@ final class ConfiguredSummarizerCatalog: SummarizerCatalog {
 /// The note's attribution names the model this summarizer used.
 extension OpenRouterSummarizer {
     var attributionModel: String? { model }
+    /// Cloud models have room for numbered turns and cite them (#58).
+    var citesTurns: Bool { true }
 }
