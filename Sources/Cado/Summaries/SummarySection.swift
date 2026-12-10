@@ -40,7 +40,8 @@ enum SummarySection {
     static let transcriptHeading = "Transcript"
 
     /// The section's Markdown, markers included, ending in a newline (#64).
-    static func markdown(_ outcome: SummaryOutcome, provider: SummaryProvider, model: String? = nil) -> String {
+    static func markdown(_ outcome: SummaryOutcome, provider: SummaryProvider, model: String? = nil,
+                         style: SummaryStyle = .standard) -> String {
         let summary = outcome.summary
         var lines = [startMarker, "## \(heading)"]
         let overview = oneLine(summary.overview).trimmingCharacters(in: .whitespaces)
@@ -60,6 +61,7 @@ enum SummarySection {
             lines.append("")
         }
         lines.append("_\(provider.attribution(model: model))_")
+        if style != .standard { lines += ["", "_Style: \(style.displayName)._"] }
         lines += ["", "## \(transcriptHeading)", endMarker]
         return lines.joined(separator: "\n") + "\n"
     }

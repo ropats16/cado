@@ -89,7 +89,7 @@ enum SummaryQualityFilter {
     /// What two items are compared by: case, spacing, end punctuation and a
     /// leading speaker label aside, so "Me: Ship it." repeats "Ship it".
     private static func normalizedKey(_ item: String) -> String {
-        var text = item.lowercased()
+        var text = SummaryCitations.removingCitations(from: item).lowercased()
         for prefix in ["me:", "others:", "them:"] where text.hasPrefix(prefix) {
             text = String(text.dropFirst(prefix.count))
             break

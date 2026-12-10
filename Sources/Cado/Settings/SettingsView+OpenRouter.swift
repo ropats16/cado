@@ -100,6 +100,19 @@ extension SettingsView {
             }
             StatusLine(text: viewModel.openRouterState.refreshError ?? OpenRouterCopy.modelNote,
                        tone: viewModel.openRouterState.refreshError == nil ? .note : .problem)
+            CardDivider()
+            SettingsRow("Summary style") {
+                Picker("Summary style", selection: Binding(
+                    get: { viewModel.summaryStyle },
+                    set: { viewModel.chooseSummaryStyle($0) })
+                ) {
+                    ForEach(SummaryStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                .labelsHidden()
+                .pickerWidth()
+            }
+            StatusLine(text: viewModel.summaryStyle.detail + " Any note can be regenerated in another style from the Library.",
+                       tone: .note)
                 .padding(.bottom, 8)
         }
     }

@@ -126,8 +126,11 @@ final class OpenRouterSummaryTests: XCTestCase {
                        ["Authorization", "Content-Type"], "No app name or other identifying header")
 
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
-        XCTAssertEqual(Set(body.keys), ["model", "messages", "temperature", "max_tokens", "stream", "provider"])
+        XCTAssertEqual(Set(body.keys), ["model", "messages", "temperature", "max_tokens", "stream", "provider", "reasoning"])
         XCTAssertEqual(body["max_tokens"] as? Int, 4_000)
+        let reasoning = try XCTUnwrap(body["reasoning"] as? [String: Any])
+        XCTAssertEqual(reasoning["enabled"] as? Bool, false, "Summaries need no thinking: faster, cheaper, no empty answers")
+        XCTAssertEqual(reasoning.count, 1)
         let provider = try XCTUnwrap(body["provider"] as? [String: Any])
         XCTAssertEqual(provider["data_collection"] as? String, "deny", "Never a provider that may keep or train on the text")
         XCTAssertEqual(provider["zdr"] as? Bool, true)
@@ -390,7 +393,7 @@ final class OpenRouterSummaryTests: XCTestCase {
     }
 
     func testTheCuratedListIsShortAndEveryIDLooksRight() {
-        XCTAssertTrue((3...4).contains(OpenRouterModels.curated.count))
+        XCTAssertTrue((3...6).contains(OpenRouterModels.curated.count))
         XCTAssertEqual(Set(OpenRouterModels.curated).count, OpenRouterModels.curated.count)
         for id in OpenRouterModels.curated { XCTAssertTrue(id.contains("/") && !id.contains(":") && !id.contains(" "), id) }
     }

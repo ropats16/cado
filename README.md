@@ -592,6 +592,18 @@ Meetings says why and nothing changes.
   is refused (for example a model your data policy rules out) or the account
   is out of credits, the note keeps its old summary and the Library's summary
   card says why.
+- **With OpenRouter: summary styles, cited bullets and chat.** Settings ›
+  Meetings › **Summary style** picks what OpenRouter summaries emphasise:
+  **Standard**, **Topic notes**, **Decisions & tasks** or **Executive brief**;
+  the Library's Regenerate menu rewrites any note in another style. Each
+  bullet ends with the transcript turns it comes from (`[T4]`); in the Library
+  they are links that jump to and highlight that turn. The Library's **Chat**
+  tab answers questions about one meeting from its transcript only, citing
+  turns, separating commitments from suggestions, and saying "The transcript
+  doesn't say." when it doesn't. Asking sends the transcript and question to
+  OpenRouter like a summary does; conversations aren't saved and the note is
+  unchanged. Apple Intelligence keeps the standard style without citations,
+  and chat needs OpenRouter (its on-device model can't hold a whole meeting).
 - **Summaries can be wrong.** They come from a model reading a speech
   transcript; the note says so under each summary, and the transcript below
   is what was said.

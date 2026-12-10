@@ -13,10 +13,20 @@ struct LibraryDetailView: View {
     var body: some View {
         Group {
             if let reading = viewModel.reading, let id = viewModel.selection {
-                ScrollView {
-                    note(reading)
-                        .padding(.horizontal, 28).padding(.top, 24).padding(.bottom, 40)
-                        .frame(maxWidth: .infinity)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        note(reading)
+                            .padding(.horizontal, 28).padding(.top, 24).padding(.bottom, 40)
+                            .frame(maxWidth: .infinity)
+                    }
+                    // A citation (#58) was clicked: bring its turn into view
+                    // once the transcript tab has laid out.
+                    .onChange(of: viewModel.turnRequests) {
+                        guard let turn = viewModel.highlightedTurn else { return }
+                        DispatchQueue.main.async {
+                            withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(Self.turnID(turn), anchor: .center) }
+                        }
+                    }
                 }
                 .id(id)   // a different note starts at the top
             } else if viewModel.listState == .notes {
@@ -40,7 +50,7 @@ struct LibraryDetailView: View {
             header(reading.header)
             if viewModel.showsDetailTabs {
                 HStack(spacing: 0) {
-                    ForEach(LibraryDetailTab.allCases, id: \.self) { tab in
+                    ForEach(viewModel.detailTabs, id: \.self) { tab in
                         Button { viewModel.selectedDetailTab = tab } label: {
                             Text(tab.rawValue).font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(viewModel.detailTab == tab ? Brand.Palette.ink : Brand.Palette.inkSecondary)
@@ -69,7 +79,9 @@ struct LibraryDetailView: View {
                 }
                 .padding(.bottom, 20)
             }
-            if viewModel.detailTab == .summary {
+            if viewModel.detailTab == .chat, let chat = viewModel.chat {
+                LibraryChatView(session: chat, model: viewModel.summaries?.activeModel)
+            } else if viewModel.detailTab == .summary {
                 LibrarySummarySlot(viewModel: viewModel)
                 // The approved Summary view includes a short transcript preview;
                 // the Transcript tab remains the complete, selectable recording.
@@ -79,10 +91,13 @@ struct LibraryDetailView: View {
                     TurnView(turn: turn).padding(.top, index == 0 ? 18 : 10)
                 }
             } else {
+                let numbers = Self.turnNumbers(reading.items)
                 ForEach(Array(reading.items.enumerated()), id: \.offset) { index, item in
                     Group {
                         switch item {
-                        case .turn(let turn): TurnView(turn: turn)
+                        case .turn(let turn):
+                            TurnView(turn: turn, highlighted: numbers[index] == viewModel.highlightedTurn)
+                                .id(Self.turnID(numbers[index] ?? 0))
                         case .block(let block): MarkdownBlockView(block: block)
                         }
                     }
@@ -92,6 +107,19 @@ struct LibraryDetailView: View {
         }
         .frame(maxWidth: Self.readingWidth, alignment: .leading)
     }
+
+    /// Each item's turn number (1-based, as citations count them; #58), nil for blocks.
+    static func turnNumbers(_ items: [NoteReading.Item]) -> [Int?] {
+        var count = 0
+        return items.map { item in
+            guard case .turn = item else { return nil }
+            count += 1
+            return count
+        }
+    }
+
+    /// The scroll id of transcript turn `turn`.
+    static func turnID(_ turn: Int) -> String { "turn-\(turn)" }
 
     /// Space above `item`: tight inside a list, more above a heading or
     /// where the speaker changes, 12 otherwise.
@@ -183,6 +211,8 @@ private struct NoticeView: View {
 /// A timestamp shows only when the turn has one.
 struct TurnView: View {
     let turn: NoteReading.Turn
+    /// A citation pointed here (#58).
+    var highlighted = false
     @Environment(\.colorSchemeContrast) private var contrast
     private var isMe: Bool { turn.speaker == .me }
 
@@ -201,7 +231,15 @@ struct TurnView: View {
                 .lineSpacing(3).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(highlighted ? 6 : 0)
+        .background {
+            if highlighted {
+                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Brand.Palette.selection)
+            }
+        }
+        .padding(highlighted ? -6 : 0)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(turn.accessibilityLabel)
+        .accessibilityAddTraits(highlighted ? .isSelected : [])
     }
 }

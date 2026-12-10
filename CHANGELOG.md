@@ -2,6 +2,16 @@
 
 User-facing changes per release, newest first. Versioning rules: `docs/RELEASING.md`.
 
+## Unreleased
+
+### Added
+- OpenRouter summaries come in four styles (Standard, Topic notes, Decisions & tasks, Executive brief), chosen in Settings › Meetings, and any note can be regenerated in another style from the Library.
+- OpenRouter summary bullets cite the transcript turns they come from (`[T4]`); in the Library each citation jumps to and highlights that turn.
+- A Chat tab in the Library answers questions about one meeting from its transcript only, with turn citations, commitments kept apart from suggestions, and "The transcript doesn't say." when it doesn't. Ready-made questions cover pending tasks, decisions, open questions, and numbers and dates. Needs OpenRouter; conversations aren't saved.
+
+### Changed
+- OpenRouter's suggested models are refreshed (default `anthropic/claude-haiku-5.5`, about 4× cheaper than before) and requests switch model reasoning off, so most summaries come back in a few seconds. A model you picked before stays selected.
+
 ## 0.7.0 - 2026-12-01
 
 ### Changed

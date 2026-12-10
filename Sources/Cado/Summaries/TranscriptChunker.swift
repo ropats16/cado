@@ -32,6 +32,14 @@ enum TranscriptChunker {
         }
     }
 
+    /// One line per turn with its citation number (#58): "[T3] Me: text".
+    static func numberedLines(_ turns: [(number: Int, speaker: MeetingSpeaker, text: String)]) -> [String] {
+        turns.compactMap { turn in
+            let text = turn.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return text.isEmpty ? nil : "[T\(turn.number)] \(turn.speaker.rawValue): \(text)"
+        }
+    }
+
     /// `lines` as passages of at most `maxTokens` (estimated), in order,
     /// joined by newlines. Nothing is dropped or reordered.
     static func passages(_ lines: [String], maxTokens: Int) -> [String] {
@@ -87,11 +95,23 @@ enum TranscriptChunker {
         return pieces
     }
 
-    /// ("Me: ", "text"), or ("", line) without a label.
+    /// The citation number a numbered line starts with ("[T3] Me: …" → 3).
+    static func turnNumber(_ line: String) -> Int? {
+        guard line.hasPrefix("[T"), let close = line.firstIndex(of: "]") else { return nil }
+        let digits = line[line.index(line.startIndex, offsetBy: 2)..<close]
+        guard !digits.isEmpty, digits.allSatisfy(\.isASCII), digits.allSatisfy(\.isNumber) else { return nil }
+        return Int(digits)
+    }
+
+    /// ("Me: ", "text") or, numbered, ("[T3] Me: ", "text"); ("", line)
+    /// without a label.
     private static func split(_ line: String) -> (String, String) {
+        let number = turnNumber(line).map { "[T\($0)] " } ?? ""
+        guard number.isEmpty || line.hasPrefix(number) else { return ("", line) }
+        let rest = line.dropFirst(number.count)
         for speaker in MeetingSpeaker.allCases {
             let label = speaker.rawValue + ": "
-            if line.hasPrefix(label) { return (label, String(line.dropFirst(label.count))) }
+            if rest.hasPrefix(label) { return (number + label, String(rest.dropFirst(label.count))) }
         }
         return ("", line)
     }

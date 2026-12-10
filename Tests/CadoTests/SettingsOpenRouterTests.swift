@@ -54,6 +54,14 @@ final class SettingsOpenRouterTests: XCTestCase {
 
     // MARK: consent
 
+    func testTheSummaryStyleIsSavedInTheConfig() {
+        let vm = makeVM()
+        XCTAssertEqual(vm.summaryStyle, .standard)
+        vm.chooseSummaryStyle(.decisions)
+        XCTAssertEqual(vm.summaryStyle, .decisions)
+        XCTAssertEqual(store.config.summaryStyle, "decisions")
+    }
+
     func testPickingOpenRouterAsksFirst() {
         let vm = makeVM()
         vm.chooseSummaryProvider(.openRouter)

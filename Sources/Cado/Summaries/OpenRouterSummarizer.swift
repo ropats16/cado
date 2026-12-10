@@ -102,15 +102,19 @@ struct OpenRouterSetup: Sendable {
 
 /// Model ids. The list is short on purpose; any id can be typed in.
 enum OpenRouterModels {
-    static let defaultID = "openai/gpt-4.1-mini"
+    static let defaultID = "anthropic/claude-haiku-5.5"
     /// Checked against OpenRouter's public models list and ZDR endpoint list
-    /// on 2026-11-17: text-only, not reasoning by default, inexpensive, from
-    /// well-known providers, each with a zero-data-retention endpoint.
+    /// on 2026-12-10 (#58): text output, inexpensive (at most $0.50 per
+    /// million output tokens), from well-known providers, each with a
+    /// zero-data-retention endpoint, and each answering with reasoning
+    /// switched off (`reasoning: {enabled: false}`). The first is the
+    /// default; the live eval (`OpenRouterLiveEvalTests`) covers them all.
+    /// DeepSeek v4.1 Flash and Gemma 4 26B were left out: in the eval they
+    /// invented items for a small-talk-only meeting.
     static let curated: [String] = [
-        "openai/gpt-4.1-mini",
-        "openai/gpt-4.1-nano",
-        "mistralai/mistral-small-3.2-24b-instruct",
-        "meta-llama/llama-4-scout",
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "qwen/qwen4-35b-a3b",
     ]
     static let modelsURL = URL(string: "https://openrouter.ai/api/v1/models")!
 
@@ -179,6 +183,64 @@ enum OpenRouterModels {
     }
 }
 
+/// One chat-completions request (#35, #58), shared by summaries and
+/// transcript chat: the privacy routing, no reasoning, no identifying
+/// headers. Pure apart from `send`.
+enum OpenRouterRequest {
+    /// One chat message: role "system", "user" or "assistant".
+    struct Message: Codable, Equatable, Sendable { var role: String; var content: String }
+
+    /// A POST to the chat-completions endpoint with `messages`, at most
+    /// `maxTokens` of answer.
+    static func make(model: String, apiKey: String, messages: [Message], maxTokens: Int) throws -> URLRequest {
+        /// Only providers that keep no copy of the text.
+        struct Provider: Encodable { var data_collection = "deny"; var zdr = true }
+        /// Summaries and grounded answers need no hidden thinking: switched
+        /// off, answers come 2-6x faster and cheaper, and a reasoning model
+        /// can't spend the whole answer budget thinking (#58). Models without
+        /// the switch ignore it.
+        struct Reasoning: Encodable { var enabled = false }
+        struct Body: Encodable {
+            var model: String
+            var messages: [Message]
+            /// Ignored by models that don't take it (OpenRouter drops
+            /// unsupported parameters).
+            var temperature: Double
+            var max_tokens: Int
+            var stream: Bool
+            var provider = Provider()
+            var reasoning = Reasoning()
+        }
+        var request = URLRequest(url: OpenRouterSummarizer.endpoint)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        request.httpBody = try encoder.encode(Body(model: model, messages: messages, temperature: 0.2,
+                                                   max_tokens: maxTokens, stream: false))
+        return request
+    }
+
+    /// Sends `request` and reads the answer text (`OpenRouterSummarizer.answer`).
+    static func send(_ request: URLRequest, using transport: OpenRouterTransport) async throws -> String {
+        let result: (body: Data, status: Int)
+        do {
+            result = try await transport.send(request)
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // The error's text could name the URL; the key and the
+            // transcript are in neither, but say only what's needed.
+            let code = (error as? URLError)?.code.rawValue
+            throw SummarizerError.failed("Couldn't reach OpenRouter" + (code.map { " (network error \($0))" } ?? "") + ".")
+        }
+        return try OpenRouterSummarizer.answer(from: result.body, status: result.status)
+    }
+}
+
 /// The chat-completions adapter. A fresh request per call; `SummaryPrompts`
 /// for what to ask and how to read the answer. Sends only the instructions
 /// and the passage: no user identifiers and no app-attribution headers.
@@ -211,13 +273,16 @@ struct OpenRouterSummarizer: MeetingSummarizer {
     private let apiKey: String
     private let transport: OpenRouterTransport
     private let allowed: @Sendable () -> Bool
+    /// What the summary emphasises (#58).
+    let style: SummaryStyle
 
     /// `allowed` is asked before every send (each passage, merge and retry):
     /// when false, nothing more leaves the Mac. `contextTokens` defaults to
     /// what the last model-list refresh learned for `model`.
     init(model: String, apiKey: String, transport: OpenRouterTransport, contextTokens: Int? = nil,
-         allowed: @escaping @Sendable () -> Bool = { true }) {
+         style: SummaryStyle = .standard, allowed: @escaping @Sendable () -> Bool = { true }) {
         self.model = model
+        self.style = style
         self.apiKey = apiKey
         self.transport = transport
         self.allowed = allowed
@@ -226,14 +291,14 @@ struct OpenRouterSummarizer: MeetingSummarizer {
 
     func summarize(_ transcript: String, part: Int, of total: Int) async throws -> MeetingSummary {
         let summary = try SummaryPrompts.passageSummary(
-            from: await ask(SummaryPrompts.passagePrompt(transcript, part: part, of: total, for: .openRouter)))
-        return SummaryQualityFilter.cleaned(summary, maxPerSection: 6)
+            from: await ask(SummaryPrompts.passagePrompt(transcript, part: part, of: total, for: .openRouter, style: style)))
+        return style.bounded(summary)
     }
 
     func merge(_ parts: [MeetingSummary]) async throws -> MeetingSummary {
         let summary = try SummaryPrompts.mergedSummary(
-            from: await ask(SummaryPrompts.mergePrompt(parts, for: .openRouter)))
-        return SummaryQualityFilter.cleaned(summary, maxPerSection: 6)
+            from: await ask(SummaryPrompts.mergePrompt(parts, for: .openRouter, style: style)))
+        return style.bounded(summary)
     }
 
     func overview(for summary: MeetingSummary) async throws -> String {
@@ -244,48 +309,14 @@ struct OpenRouterSummarizer: MeetingSummarizer {
     }
 
     func request(prompt: String, instructions: String = SummaryPrompts.instructions(for: .openRouter)) throws -> URLRequest {
-        struct Message: Encodable { var role: String; var content: String }
-        /// Only providers that keep no copy of the text.
-        struct Provider: Encodable { var data_collection = "deny"; var zdr = true }
-        struct Body: Encodable {
-            var model: String
-            var messages: [Message]
-            var temperature: Double
-            var max_tokens: Int
-            var stream: Bool
-            var provider = Provider()
-        }
-        var request = URLRequest(url: Self.endpoint)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        request.httpBody = try encoder.encode(Body(
-            model: model,
-            messages: [Message(role: "system", content: instructions),
-                       Message(role: "user", content: prompt)],
-            temperature: 0.2, max_tokens: Self.answerTokens, stream: false))
-        return request
+        try OpenRouterRequest.make(model: model, apiKey: apiKey,
+                                   messages: [.init(role: "system", content: instructions), .init(role: "user", content: prompt)],
+                                   maxTokens: Self.answerTokens)
     }
 
     private func ask(_ prompt: String, instructions: String = SummaryPrompts.instructions(for: .openRouter)) async throws -> String {
         guard allowed() else { throw SummarizerError.unavailable(.notSetUp(OpenRouterSetup.turnedOffSentence)) }
-        let request = try request(prompt: prompt, instructions: instructions)
-        let result: (body: Data, status: Int)
-        do {
-            result = try await transport.send(request)
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            // The error's text could name the URL; the key and the
-            // transcript are in neither, but say only what's needed.
-            let code = (error as? URLError)?.code.rawValue
-            throw SummarizerError.failed("Couldn't reach OpenRouter" + (code.map { " (network error \($0))" } ?? "") + ".")
-        }
-        return try Self.answer(from: result.body, status: result.status)
+        return try await OpenRouterRequest.send(try request(prompt: prompt, instructions: instructions), using: transport)
     }
 
     // MARK: - Reading the response (pure)

@@ -80,7 +80,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         catalog: summaryCatalog,
         provider: { [configStore] in configStore.config.summaryProviderChoice },
         automatic: { [configStore] in configStore.config.meetingSummaries },
-        model: { [configStore] in OpenRouterModels.effective(configStore.config.openRouterModel) })
+        model: { [configStore] in OpenRouterModels.effective(configStore.config.openRouterModel) },
+        style: { [configStore] in configStore.config.summaryStyleChoice })
     /// Meeting recording from the menu (#30): mic + one app's audio → a note.
     private lazy var meetings = MeetingController(
         engine: engine, activity: activity,
@@ -714,6 +715,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let libraryViewModel { return libraryViewModel }
         let viewModel = LibraryViewModel(library: notesLibrary)
         viewModel.summaries = summaries
+        viewModel.chatSource = summaryCatalog
         summaries.onWritten = { [weak viewModel] in viewModel?.summaryWritten($0) }
         viewModel.meetingStatusChanged(meetings.status)
         libraryViewModel = viewModel

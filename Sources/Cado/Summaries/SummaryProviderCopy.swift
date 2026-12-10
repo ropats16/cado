@@ -12,6 +12,10 @@ extension SummaryProvider {
         }
     }
 
+    /// Whether summaries can take a `SummaryStyle` (#58): cloud models only;
+    /// Apple Intelligence's prompt is tuned for its 4K context.
+    var hasStyles: Bool { self == .openRouter }
+
     /// Settings, under the switch, when this provider can run: what it does
     /// and where the transcript goes.
     var settingsNote: String {
@@ -21,7 +25,8 @@ extension SummaryProvider {
         case .openRouter:
             return "After a meeting note is saved, its text is sent over the internet to OpenRouter and the company "
                 + "that runs the model you chose, and the summary they write is added to the note. Only the "
-                + "meeting's text is sent, never audio. Turn this off or switch back to Apple Intelligence to stop."
+                + "meeting's text is sent, never audio. Asking a question in the Library's Chat tab sends that "
+                + "meeting's text too. Turn this off or switch back to Apple Intelligence to stop."
         }
     }
 }
@@ -59,23 +64,34 @@ final class ConfiguredSummarizerCatalog: SummarizerCatalog {
 
     /// Called off the main actor (the key is read from the Keychain here).
     func summarizer(for provider: SummaryProvider) -> MeetingSummarizer? {
+        summarizer(for: provider, style: readConfig().summaryStyleChoice)
+    }
+
+    func summarizer(for provider: SummaryProvider, style: SummaryStyle) -> MeetingSummarizer? {
         guard provider == .openRouter else { return live.summarizer(for: provider) }
-        guard availability(of: provider).isAvailable, let key = openRouter.keys.load(), !key.isEmpty else { return nil }
+        return openRouterClient { model, key, allowed in
+            OpenRouterSummarizer(model: model, apiKey: key, transport: openRouter.transport, style: style, allowed: allowed)
+        }
+    }
+
+    /// What an OpenRouter client (summaries, chat) is made from: the model,
+    /// the key (read from the Keychain: call off the main actor) and the
+    /// check run before every send, so consent withdrawn, the key removed or
+    /// another provider chosen stops a run in progress. nil when OpenRouter
+    /// isn't available or the key can't be read.
+    private func openRouterClient<T>(_ make: (String, String, @escaping @Sendable () -> Bool) -> T) -> T? {
+        guard availability(of: .openRouter).isAvailable, let key = openRouter.keys.load(), !key.isEmpty else { return nil }
         let keys = openRouter.keys
         let read = readConfig
-        // Read live before every send: consent withdrawn, the key removed or
-        // another provider chosen stops a run in progress.
-        return OpenRouterSummarizer(model: OpenRouterModels.effective(read().openRouterModel), apiKey: key,
-                                    transport: openRouter.transport,
-                                    allowed: {
-                                        let config = read()
-                                        return config.openRouterConsent && config.summaryProviderChoice == .openRouter && keys.hasKey()
-                                    })
+        return make(OpenRouterModels.effective(read().openRouterModel), key, {
+            let config = read()
+            return config.openRouterConsent && config.summaryProviderChoice == .openRouter && keys.hasKey()
+        })
     }
 
     /// The config, read on the main thread (it is only ever changed there);
     /// callable from any thread.
-    private var readConfig: @Sendable () -> Config {
+    fileprivate var readConfig: @Sendable () -> Config {
         nonisolated(unsafe) let config = config
         return {
             if Thread.isMainThread { return config() }
@@ -84,7 +100,27 @@ final class ConfiguredSummarizerCatalog: SummarizerCatalog {
     }
 }
 
+extension ConfiguredSummarizerCatalog: TranscriptChatSource {
+    /// Chat (#58) sends the transcript to OpenRouter, so it needs exactly
+    /// what OpenRouter summaries need: chosen, confirmed, and a key.
+    var chatAvailability: SummarizerAvailability {
+        guard readConfig().summaryProviderChoice == .openRouter else {
+            return .unavailable(.notSetUp(TranscriptChatPrompts.needsOpenRouterSentence))
+        }
+        return availability(of: .openRouter)
+    }
+
+    func makeChat() -> TranscriptChatting? {
+        guard chatAvailability.isAvailable else { return nil }
+        return openRouterClient { model, key, allowed in
+            OpenRouterChat(model: model, apiKey: key, transport: openRouter.transport, allowed: allowed)
+        }
+    }
+}
+
 /// The note's attribution names the model this summarizer used.
 extension OpenRouterSummarizer {
     var attributionModel: String? { model }
+    /// Cloud models have room for numbered turns and cite them (#58).
+    var citesTurns: Bool { true }
 }
