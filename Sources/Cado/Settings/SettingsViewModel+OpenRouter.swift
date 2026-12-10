@@ -99,6 +99,7 @@ extension SettingsViewModel {
     /// What OpenRouter summaries emphasise by default.
     var summaryStyle: SummaryStyle { configStore.config.summaryStyleChoice }
 
+    /// Saves the default style for new and regenerated OpenRouter summaries.
     func chooseSummaryStyle(_ style: SummaryStyle) {
         objectWillChange.send()
         configStore.update { $0.summaryStyle = style.rawValue }
@@ -201,6 +202,7 @@ enum OpenRouterCopy {
         + "automatically, right after the meeting is saved, for as long as Summarize meetings is on. It goes to "
         + "OpenRouter and to the company that runs the model you pick. Cado asks OpenRouter to use only providers that "
         + "don't keep or train on it, but their terms and retention policies apply, not Cado's. Audio is never sent. "
+        + "Asking a question in the Library's Chat tab also sends that meeting's text. "
         + "Nothing is sent unless you confirm here. To stop, switch back to Apple Intelligence or choose Remove Key."
     static let confirm = "Send Meeting Text to OpenRouter"
     static let keyNote = "Your key is kept in your Mac's Keychain, not in Cado's settings. Get one at openrouter.ai."

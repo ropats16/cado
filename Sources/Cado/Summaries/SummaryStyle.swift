@@ -16,6 +16,7 @@ enum SummaryStyle: String, CaseIterable, Sendable {
     /// A short read: the overview and the few points that matter most.
     case brief
 
+    /// The style's name in Settings, the Library and the note.
     var displayName: String {
         switch self {
         case .standard: return "Standard"

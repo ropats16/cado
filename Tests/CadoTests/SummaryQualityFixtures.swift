@@ -338,7 +338,8 @@ enum SummaryQualityChecks {
             if item.contains("\n") {
                 issues.append("Multi-line bullet: \(item)")
             }
-            let words = item.split(whereSeparator: \.isWhitespace).count
+            // Turn citations (#58) aren't prose: not counted.
+            let words = SummaryCitations.removingCitations(from: item).split(whereSeparator: \.isWhitespace).count
             if words > maxBulletWords {
                 issues.append("Bullet exceeds \(maxBulletWords) words (\(words)): \(item)")
             }

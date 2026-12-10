@@ -79,6 +79,8 @@ final class LibraryViewModel: ObservableObject {
     private var chatSessions: [URL: TranscriptChatSession] = [:]
     /// The turn (1-based) a citation pointed at, highlighted in the transcript.
     @Published private(set) var highlightedTurn: Int?
+    /// Bumped on every citation click, so clicking the same one again still scrolls.
+    @Published private(set) var turnRequests = 0
 
     /// The selected note as the detail pane reads it.
     @Published private(set) var reading: NoteReading?
@@ -479,6 +481,7 @@ final class LibraryViewModel: ObservableObject {
         guard let reading, reading.turns.indices.contains(turn - 1) else { return false }
         selectedDetailTab = .transcript
         highlightedTurn = turn
+        turnRequests += 1
         return true
     }
 

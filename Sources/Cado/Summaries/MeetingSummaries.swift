@@ -184,26 +184,27 @@ final class MeetingSummaries: ObservableObject {
     /// `style` (#58) if given, else the Settings one.
     func summarize(_ note: URL, style: SummaryStyle? = nil) {
         let key = Self.key(note)
-        if let state = states[key], state == .queued || state == .working { return }
+        let previous = requestedStyles[key]
         requestedStyles[key] = style
-        enqueue(note, automatic: false)
+        // Already under way: that run keeps the style it was asked for.
+        if !enqueue(note, automatic: false) { requestedStyles[key] = previous }
     }
-
-    /// The style a summary in Settings' default is written in.
-    var activeStyle: SummaryStyle { style() }
 
     /// Resolves once nothing is queued or running (tests).
     func settled() async {
         while let running { await running.value }
     }
 
-    private func enqueue(_ note: URL, automatic: Bool) {
+    /// False (nothing changes) when the note is already queued or being summarized.
+    @discardableResult
+    private func enqueue(_ note: URL, automatic: Bool) -> Bool {
         let key = Self.key(note)
-        if let state = states[key], state == .queued || state == .working { return }
+        if let state = states[key], state == .queued || state == .working { return false }
         if automatic { automaticNotes.insert(key) } else { automaticNotes.remove(key) }
         states[key] = .queued
         queue.append(key)
         pump()
+        return true
     }
 
     private func pump() {
@@ -220,8 +221,8 @@ final class MeetingSummaries: ObservableObject {
     private func run(_ note: URL) async {
         let provider = provider()
         // Apple Intelligence has one style (its prompt is tuned for its 4K context).
-        let style = provider == .openRouter ? (requestedStyles.removeValue(forKey: note) ?? self.style()) : .standard
-        requestedStyles[note] = nil
+        let requested = requestedStyles.removeValue(forKey: note)
+        let style = provider.hasStyles ? (requested ?? self.style()) : .standard
         // The key is read off the main actor (the Keychain can block on a prompt).
         let made = await makeSummarizer(for: provider, style: style)
         guard let summarizer = made else {

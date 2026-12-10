@@ -26,6 +26,7 @@ final class TranscriptChatSession: ObservableObject {
         return nil
     }
 
+    /// A question can be sent now: nothing under way and chat available.
     var canAsk: Bool { !isAnswering && unavailableReason == nil }
 
     /// Asks `question` (the draft when nil). The answer is added when it

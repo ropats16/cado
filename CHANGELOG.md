@@ -10,7 +10,7 @@ User-facing changes per release, newest first. Versioning rules: `docs/RELEASING
 - A Chat tab in the Library answers questions about one meeting from its transcript only, with turn citations, commitments kept apart from suggestions, and "The transcript doesn't say." when it doesn't. Ready-made questions cover pending tasks, decisions, open questions, and numbers and dates. Needs OpenRouter; conversations aren't saved.
 
 ### Changed
-- OpenRouter's suggested models are refreshed (default `anthropic/claude-haiku-5.5`, about 4× cheaper than before) and requests switch model reasoning off, so summaries come back in about 2 seconds. A model you picked before stays selected.
+- OpenRouter's suggested models are refreshed (default `anthropic/claude-haiku-5.5`, about 4× cheaper than before) and requests switch model reasoning off, so most summaries come back in a few seconds. A model you picked before stays selected.
 
 ## 0.7.0 - 2026-12-01
 

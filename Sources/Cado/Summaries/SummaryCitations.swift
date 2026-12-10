@@ -14,7 +14,7 @@ enum SummaryCitations {
 
     /// `[T3]`, `[T3, T5]`, `[T3,T5]`, `[T3-T5]`, `[T3–5]`.
     private static let group = try! NSRegularExpression(
-        pattern: #"\[\s*T\d+(?:\s*[,;–—-]\s*T?\d+)*\s*\]"#)
+        pattern: #"\[\s*T\d+(?:\s*[,;–—-]\s*T?\d+)*\s*\](?!\()"#)
     private static let token = try! NSRegularExpression(pattern: #"(T?)(\d+)|([–—-])"#)
 
     /// Every turn `text` cites, in order, without repeats.
@@ -36,7 +36,7 @@ enum SummaryCitations {
     }
 
     /// `text` with every citation removed (an overview reads as prose).
-    static func removing(from text: String) -> String { rewrite(text) { _ in nil } }
+    static func removingCitations(from text: String) -> String { rewrite(text) { _ in nil } }
 
     /// Markdown for the Library: each cited turn a `cado-turn:N` link.
     static func linked(_ text: String) -> String {
@@ -59,7 +59,7 @@ enum SummaryCitations {
         copy.actionItems = summary.actionItems.map(fix).filter { !$0.isEmpty }
         copy.discussion = summary.discussion.map(fix).filter { !$0.isEmpty }
         copy.openQuestions = summary.openQuestions.map(fix).filter { !$0.isEmpty }
-        copy.overview = removing(from: summary.overview)
+        copy.overview = removingCitations(from: summary.overview)
         return copy
     }
 

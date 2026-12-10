@@ -222,5 +222,8 @@ final class LibraryChatTests: XCTestCase {
         XCTAssertEqual(vm.highlightedTurn, 2)
         XCTAssertFalse(vm.openLink(URL(string: "cado-turn:9")!), "No such turn: nothing happens")
         XCTAssertEqual(vm.highlightedTurn, 2)
+        let before = vm.turnRequests
+        XCTAssertTrue(vm.openLink(URL(string: "cado-turn:2")!))
+        XCTAssertEqual(vm.turnRequests, before + 1, "Clicking the same citation again scrolls to it again")
     }
 }

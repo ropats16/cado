@@ -21,8 +21,8 @@ struct LibraryDetailView: View {
                     }
                     // A citation (#58) was clicked: bring its turn into view
                     // once the transcript tab has laid out.
-                    .onChange(of: viewModel.highlightedTurn) { _, turn in
-                        guard let turn else { return }
+                    .onChange(of: viewModel.turnRequests) {
+                        guard let turn = viewModel.highlightedTurn else { return }
                         DispatchQueue.main.async {
                             withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(Self.turnID(turn), anchor: .center) }
                         }
@@ -118,6 +118,7 @@ struct LibraryDetailView: View {
         }
     }
 
+    /// The scroll id of transcript turn `turn`.
     static func turnID(_ turn: Int) -> String { "turn-\(turn)" }
 
     /// Space above `item`: tight inside a list, more above a heading or

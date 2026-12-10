@@ -109,12 +109,12 @@ enum OpenRouterModels {
     /// zero-data-retention endpoint, and each answering with reasoning
     /// switched off (`reasoning: {enabled: false}`). The first is the
     /// default; the live eval (`OpenRouterLiveEvalTests`) covers them all.
+    /// DeepSeek v4.1 Flash and Gemma 4 26B were left out: in the eval they
+    /// invented items for a small-talk-only meeting.
     static let curated: [String] = [
         "anthropic/claude-haiku-5.5",
         "openai/gpt-6-luna",
-        "google/gemma-4-26b-a4b-it",
         "qwen/qwen4-35b-a3b",
-        "deepseek/deepseek-v4.1-flash-1017",
     ]
     static let modelsURL = URL(string: "https://openrouter.ai/api/v1/models")!
 
@@ -187,8 +187,11 @@ enum OpenRouterModels {
 /// transcript chat: the privacy routing, no reasoning, no identifying
 /// headers. Pure apart from `send`.
 enum OpenRouterRequest {
+    /// One chat message: role "system", "user" or "assistant".
     struct Message: Codable, Equatable, Sendable { var role: String; var content: String }
 
+    /// A POST to the chat-completions endpoint with `messages`, at most
+    /// `maxTokens` of answer.
     static func make(model: String, apiKey: String, messages: [Message], maxTokens: Int) throws -> URLRequest {
         /// Only providers that keep no copy of the text.
         struct Provider: Encodable { var data_collection = "deny"; var zdr = true }

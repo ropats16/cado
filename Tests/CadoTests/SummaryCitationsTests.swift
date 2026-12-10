@@ -62,13 +62,15 @@ final class SummaryCitationsTests: XCTestCase {
         XCTAssertEqual(SummaryCitations.keepingTurns(in: "Ship [T1, T9] now", upTo: 4), "Ship [T1] now")
         XCTAssertEqual(SummaryCitations.keepingTurns(in: "Ship now [T9].", upTo: 4), "Ship now.")
         XCTAssertEqual(SummaryCitations.keepingTurns(in: "Ship [T2-T3]", upTo: 4), "Ship [T2, T3]")
-        XCTAssertEqual(SummaryCitations.removing(from: "Ship now [T2] today [T3]."), "Ship now today.")
+        XCTAssertEqual(SummaryCitations.removingCitations(from: "Ship now [T2] today [T3]."), "Ship now today.")
     }
 
     func testLinkedTurnsEachCitationIntoATurnLink() {
         XCTAssertEqual(SummaryCitations.linked("Ship it [T3, T5]."),
                        "Ship it [T3](cado-turn:3) [T5](cado-turn:5).")
         XCTAssertEqual(SummaryCitations.linked("No citations"), "No citations")
+        XCTAssertEqual(SummaryCitations.linked("Already [T3](cado-turn:3)"), "Already [T3](cado-turn:3)",
+                       "A link a model already wrote isn't wrapped again")
         XCTAssertEqual(SummaryCitations.turn(from: URL(string: "cado-turn:12")!), 12)
         XCTAssertNil(SummaryCitations.turn(from: URL(string: "https://example.com")!))
         XCTAssertNil(SummaryCitations.turn(from: URL(string: "cado-turn:0")!))

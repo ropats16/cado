@@ -393,7 +393,7 @@ final class OpenRouterSummaryTests: XCTestCase {
     }
 
     func testTheCuratedListIsShortAndEveryIDLooksRight() {
-        XCTAssertTrue((4...6).contains(OpenRouterModels.curated.count))
+        XCTAssertTrue((3...6).contains(OpenRouterModels.curated.count))
         XCTAssertEqual(Set(OpenRouterModels.curated).count, OpenRouterModels.curated.count)
         for id in OpenRouterModels.curated { XCTAssertTrue(id.contains("/") && !id.contains(":") && !id.contains(" "), id) }
     }

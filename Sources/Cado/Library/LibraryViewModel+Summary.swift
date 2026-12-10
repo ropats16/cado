@@ -19,7 +19,7 @@ struct SummaryPanel: Equatable {
     var provider: SummaryProvider = .onDevice
     var model: String?
     /// Styles the button's menu offers (#58): OpenRouter's; none on this Mac.
-    var styles: [SummaryStyle] { provider == .openRouter ? SummaryStyle.allCases : [] }
+    var styles: [SummaryStyle] { provider.hasStyles ? SummaryStyle.allCases : [] }
 
     var buttonTitle: String {
         let base = blocks == nil ? "Summarize" : "Regenerate"

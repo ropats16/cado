@@ -84,6 +84,7 @@ final class SummaryStyleTests: XCTestCase {
         let summaries = MeetingSummaries(catalog: catalog, provider: { .openRouter }, automatic: { true },
                                          style: { .standard })
         summaries.summarize(note, style: .decisions)
+        summaries.summarize(note, style: .brief)   // already queued: ignored, keeps .decisions
         await summaries.settled()
         XCTAssertEqual(catalog.styles, [.decisions])
         summaries.summarize(note)

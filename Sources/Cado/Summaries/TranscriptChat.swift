@@ -95,6 +95,7 @@ enum TranscriptChatPrompts {
 
 /// Chat through OpenRouter, with the same privacy routing as summaries.
 struct OpenRouterChat: TranscriptChatting {
+    /// Room for an answer: a few bullets with citations.
     static let answerTokens = 1_500
     let model: String
     private let apiKey: String
@@ -125,34 +126,8 @@ struct OpenRouterChat: TranscriptChatting {
         let answer = try await OpenRouterRequest.send(request, using: transport)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !answer.isEmpty else { throw SummarizerError.refused }
-        let lastTurn = transcript.components(separatedBy: "\n").compactMap { line -> Int? in
-            guard line.hasPrefix("[T"), let close = line.firstIndex(of: "]") else { return nil }
-            return Int(line[line.index(line.startIndex, offsetBy: 2)..<close])
-        }.max() ?? 0
+        let lastTurn = transcript.components(separatedBy: "\n").compactMap(TranscriptChunker.turnNumber).max() ?? 0
         return SummaryCitations.keepingTurns(in: answer, upTo: lastTurn)
-    }
-}
-
-extension ConfiguredSummarizerCatalog: TranscriptChatSource {
-    /// Chat sends the transcript to OpenRouter, so it needs exactly what
-    /// OpenRouter summaries need: chosen, confirmed, and a key.
-    var chatAvailability: SummarizerAvailability {
-        guard currentConfig.summaryProviderChoice == .openRouter else {
-            return .unavailable(.notSetUp(TranscriptChatPrompts.needsOpenRouterSentence))
-        }
-        return availability(of: .openRouter)
-    }
-
-    func makeChat() -> TranscriptChatting? {
-        guard chatAvailability.isAvailable, let key = openRouterSetup.keys.load(), !key.isEmpty else { return nil }
-        let keys = openRouterSetup.keys
-        let read = configReader
-        return OpenRouterChat(model: OpenRouterModels.effective(read().openRouterModel), apiKey: key,
-                              transport: openRouterSetup.transport,
-                              allowed: {
-                                  let config = read()
-                                  return config.openRouterConsent && config.summaryProviderChoice == .openRouter && keys.hasKey()
-                              })
     }
 }
 

@@ -95,16 +95,20 @@ enum TranscriptChunker {
         return pieces
     }
 
+    /// The citation number a numbered line starts with ("[T3] Me: …" → 3).
+    static func turnNumber(_ line: String) -> Int? {
+        guard line.hasPrefix("[T"), let close = line.firstIndex(of: "]") else { return nil }
+        let digits = line[line.index(line.startIndex, offsetBy: 2)..<close]
+        guard !digits.isEmpty, digits.allSatisfy(\.isASCII), digits.allSatisfy(\.isNumber) else { return nil }
+        return Int(digits)
+    }
+
     /// ("Me: ", "text") or, numbered, ("[T3] Me: ", "text"); ("", line)
     /// without a label.
     private static func split(_ line: String) -> (String, String) {
-        var number = ""
-        if line.hasPrefix("[T"), let close = line.firstIndex(of: "]"),
-           line[line.index(line.startIndex, offsetBy: 2)..<close].allSatisfy(\.isNumber) {
-            number = String(line[...close]) + " "
-        }
-        let rest = line.dropFirst(number.count)
+        let number = turnNumber(line).map { "[T\($0)] " } ?? ""
         guard number.isEmpty || line.hasPrefix(number) else { return ("", line) }
+        let rest = line.dropFirst(number.count)
         for speaker in MeetingSpeaker.allCases {
             let label = speaker.rawValue + ": "
             if rest.hasPrefix(label) { return (number + label, String(rest.dropFirst(label.count))) }

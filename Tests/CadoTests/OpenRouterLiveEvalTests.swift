@@ -161,7 +161,19 @@ final class OpenRouterLiveEvalTests: XCTestCase {
                 let plain = answer.replacingOccurrences(of: "\u{2019}", with: "'").lowercased()
                 return plain.contains("doesn't say") || plain.contains("does not say") ? [] : ["invented an answer"]
             }),
-            ("chat-hindi", "Who will write the regression tests, and by when?", { _ in [] }),
+            ("chat-topic", "What was said about the 15 MB upload timeout?", { answer in
+                var issues: [String] = []
+                if SummaryCitations.turns(in: answer).isEmpty { issues.append("no citations") }
+                if !answer.contains("3%") && !answer.lowercased().contains("3 percent") { issues.append("missed the 3% figure") }
+                return issues
+            }),
+            ("chat-hindi", "Who will write the regression tests, and by when?", { answer in
+                var issues: [String] = []
+                if !SummaryCitations.turns(in: answer).contains(7) { issues.append("didn't cite T7") }
+                if !answer.lowercased().contains("friday") { issues.append("missed the Friday deadline") }
+                if answer.unicodeScalars.contains(where: { (0x0900...0x097F).contains($0.value) }) { issues.append("not English") }
+                return issues
+            }),
         ]
         var rows: [Row] = []
         for (id, question, check) in checks {
