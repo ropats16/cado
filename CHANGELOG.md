@@ -2,7 +2,7 @@
 
 User-facing changes per release, newest first. Versioning rules: `docs/RELEASING.md`.
 
-## Unreleased
+## 0.8.0 - 2026-12-10
 
 ### Added
 - OpenRouter summaries come in four styles (Standard, Topic notes, Decisions & tasks, Executive brief), chosen in Settings › Meetings, and any note can be regenerated in another style from the Library.
