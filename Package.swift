@@ -223,16 +223,16 @@ let package = Package(
         // isn't trait-gated and still compiles.
         .package(
             url: "https://github.com/FluidInference/FluidAudio.git",
-            .upToNextMinor(from: "0.17.7"),
+            .upToNextMinor(from: "0.18.7"),
             traits: []
         ),
         // WhisperKit (Core ML / Neural Engine engine, #12). The repo was renamed
         // from argmaxinc/WhisperKit; only its WhisperKit product is linked.
-        .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", .upToNextMinor(from: "1.1.1")),
+        .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", .upToNextMinor(from: "1.2.0")),
         // Sparkle 2 auto-update (#24): a prebuilt binary XCFramework.
         // scripts/package_app.sh embeds Sparkle.framework in Contents/Frameworks
         // (found via the rpath below); only Updates/SparkleUpdater.swift imports it.
-        .package(url: "https://github.com/sparkle-project/Sparkle.git", .upToNextMinor(from: "2.10.1")),
+        .package(url: "https://github.com/sparkle-project/Sparkle.git", .upToNextMinor(from: "2.11.0")),
     ],
     targets: [
         // C/C++/ObjC target: whisper + ggml (+ Metal backend on arm64), no cmake.
